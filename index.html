@@ -814,6 +814,70 @@
         </div>
     </footer>
 
+    <!-- 서재 비밀번호 창 -->
+    <style>
+        #pwGate { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; padding: 20px;
+            background: rgba(21,16,12,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+        #pwGate.open { display: flex; animation: pwFade .25s ease; }
+        @keyframes pwFade { from { opacity: 0; } to { opacity: 1; } }
+        #pwGateCard { position: relative; width: 100%; max-width: 400px; background: #FFFCF5; border-radius: 22px; overflow: hidden;
+            box-shadow: 0 30px 80px rgba(0,0,0,.35); font-family: "Noto Sans KR", sans-serif; color: #231B15; }
+        #pwGateCard .top { height: 8px; background: var(--gate-c, #C9A45C); }
+        #pwGateCard .body { padding: 28px 28px 26px; }
+        #pwGateCard .vol { font-size: 12px; letter-spacing: .3em; font-weight: 700; color: #94592B; }
+        #pwGateCard h3 { margin: 6px 0 2px; font-family: "Noto Serif KR", serif; font-size: 24px; font-weight: 700; }
+        #pwGateCard .sub { margin: 0 0 20px; font-size: 15px; color: #6E6052; }
+        #pwGateCard label { display: block; font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
+        #pwGateCard input { width: 100%; height: 52px; padding: 0 16px; border: 1.5px solid #D9CCB4; border-radius: 12px; background: #fff;
+            font-size: 20px; letter-spacing: .25em; color: #231B15; box-sizing: border-box; }
+        #pwGateCard input:focus { outline: none; border-color: var(--gate-c, #C9A45C); box-shadow: 0 0 0 3px rgba(201,164,92,.25); }
+        #pwGateCard .btn { width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: #231B15; color: #FFFCF5;
+            font-size: 16px; font-weight: 700; cursor: pointer; }
+        #pwGateCard .btn:hover { background: #3A2D22; }
+        #pwGateCard .links { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+        #pwGateCard .link { background: none; border: 0; padding: 8px 2px; min-height: 44px; font-size: 14px; color: #6E6052; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+        #pwGateCard .link:hover { color: #231B15; }
+        #pwGateCard .close { position: absolute; top: 18px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
+            font-size: 26px; line-height: 1; color: #6E6052; cursor: pointer; }
+        #pwGateCard .close:hover { background: rgba(35,27,21,.06); color: #231B15; }
+        #pwMsg { min-height: 22px; margin: 10px 0 0; font-size: 14px; font-weight: 500; }
+        #pwGateCard.shake { animation: pwShake .4s; }
+        @keyframes pwShake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+        @media (prefers-reduced-motion: reduce) { #pwGate.open, #pwGateCard.shake { animation: none; } }
+    </style>
+    <div id="pwGate" role="dialog" aria-modal="true" aria-labelledby="pwGateTitle" onclick="if (event.target === this) closeGate()">
+        <div id="pwGateCard">
+            <div class="top"></div>
+            <button type="button" class="close" onclick="closeGate()" aria-label="닫기">&times;</button>
+            <div class="body">
+                <div class="vol" id="pwGateVol"></div>
+                <h3 id="pwGateName"></h3>
+                <p class="sub" id="pwGateTitle">비밀번호를 입력해 주세요</p>
+                <form id="pwEnterForm" onsubmit="submitPw(event)" autocomplete="off">
+                    <label for="pwInput">비밀번호</label>
+                    <input id="pwInput" type="password" inputmode="numeric" maxlength="20" required>
+                    <button type="submit" class="btn">서재 열기</button>
+                    <div class="links">
+                        <button type="button" class="link" onclick="closeGate()">로비로 돌아가기</button>
+                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'change')">비밀번호 변경</button>
+                    </div>
+                </form>
+                <form id="pwChangeForm" onsubmit="submitPwChange(event)" autocomplete="off" hidden>
+                    <label for="pwCur">현재 비밀번호</label>
+                    <input id="pwCur" type="password" maxlength="20" required>
+                    <label for="pwNew">새 비밀번호 (4~20자)</label>
+                    <input id="pwNew" type="password" maxlength="20" required>
+                    <label for="pwNew2">새 비밀번호 확인</label>
+                    <input id="pwNew2" type="password" maxlength="20" required>
+                    <button type="submit" class="btn">변경하기</button>
+                    <div class="links">
+                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'enter')">← 비밀번호 입력으로</button>
+                    </div>
+                </form>
+                <p id="pwMsg" aria-live="polite"></p>
+            </div>
+        </div>
+    </div>
     <script>
         const libraryMembers = [
             {
@@ -2283,69 +2347,5 @@
         route();
     </script>
 
-    <!-- 서재 비밀번호 창 -->
-    <style>
-        #pwGate { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; padding: 20px;
-            background: rgba(21,16,12,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-        #pwGate.open { display: flex; animation: pwFade .25s ease; }
-        @keyframes pwFade { from { opacity: 0; } to { opacity: 1; } }
-        #pwGateCard { position: relative; width: 100%; max-width: 400px; background: #FFFCF5; border-radius: 22px; overflow: hidden;
-            box-shadow: 0 30px 80px rgba(0,0,0,.35); font-family: "Noto Sans KR", sans-serif; color: #231B15; }
-        #pwGateCard .top { height: 8px; background: var(--gate-c, #C9A45C); }
-        #pwGateCard .body { padding: 28px 28px 26px; }
-        #pwGateCard .vol { font-size: 12px; letter-spacing: .3em; font-weight: 700; color: #94592B; }
-        #pwGateCard h3 { margin: 6px 0 2px; font-family: "Noto Serif KR", serif; font-size: 24px; font-weight: 700; }
-        #pwGateCard .sub { margin: 0 0 20px; font-size: 15px; color: #6E6052; }
-        #pwGateCard label { display: block; font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
-        #pwGateCard input { width: 100%; height: 52px; padding: 0 16px; border: 1.5px solid #D9CCB4; border-radius: 12px; background: #fff;
-            font-size: 20px; letter-spacing: .25em; color: #231B15; box-sizing: border-box; }
-        #pwGateCard input:focus { outline: none; border-color: var(--gate-c, #C9A45C); box-shadow: 0 0 0 3px rgba(201,164,92,.25); }
-        #pwGateCard .btn { width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: #231B15; color: #FFFCF5;
-            font-size: 16px; font-weight: 700; cursor: pointer; }
-        #pwGateCard .btn:hover { background: #3A2D22; }
-        #pwGateCard .links { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
-        #pwGateCard .link { background: none; border: 0; padding: 8px 2px; min-height: 44px; font-size: 14px; color: #6E6052; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-        #pwGateCard .link:hover { color: #231B15; }
-        #pwGateCard .close { position: absolute; top: 18px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
-            font-size: 26px; line-height: 1; color: #6E6052; cursor: pointer; }
-        #pwGateCard .close:hover { background: rgba(35,27,21,.06); color: #231B15; }
-        #pwMsg { min-height: 22px; margin: 10px 0 0; font-size: 14px; font-weight: 500; }
-        #pwGateCard.shake { animation: pwShake .4s; }
-        @keyframes pwShake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
-        @media (prefers-reduced-motion: reduce) { #pwGate.open, #pwGateCard.shake { animation: none; } }
-    </style>
-    <div id="pwGate" role="dialog" aria-modal="true" aria-labelledby="pwGateTitle" onclick="if (event.target === this) closeGate()">
-        <div id="pwGateCard">
-            <div class="top"></div>
-            <button type="button" class="close" onclick="closeGate()" aria-label="닫기">&times;</button>
-            <div class="body">
-                <div class="vol" id="pwGateVol"></div>
-                <h3 id="pwGateName"></h3>
-                <p class="sub" id="pwGateTitle">비밀번호를 입력해 주세요</p>
-                <form id="pwEnterForm" onsubmit="submitPw(event)" autocomplete="off">
-                    <label for="pwInput">비밀번호</label>
-                    <input id="pwInput" type="password" inputmode="numeric" maxlength="20" required>
-                    <button type="submit" class="btn">서재 열기</button>
-                    <div class="links">
-                        <button type="button" class="link" onclick="closeGate()">로비로 돌아가기</button>
-                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'change')">비밀번호 변경</button>
-                    </div>
-                </form>
-                <form id="pwChangeForm" onsubmit="submitPwChange(event)" autocomplete="off" hidden>
-                    <label for="pwCur">현재 비밀번호</label>
-                    <input id="pwCur" type="password" maxlength="20" required>
-                    <label for="pwNew">새 비밀번호 (4~20자)</label>
-                    <input id="pwNew" type="password" maxlength="20" required>
-                    <label for="pwNew2">새 비밀번호 확인</label>
-                    <input id="pwNew2" type="password" maxlength="20" required>
-                    <button type="submit" class="btn">변경하기</button>
-                    <div class="links">
-                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'enter')">← 비밀번호 입력으로</button>
-                    </div>
-                </form>
-                <p id="pwMsg" aria-live="polite"></p>
-            </div>
-        </div>
-    </div>
 </body>
 </html>
