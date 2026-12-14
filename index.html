@@ -455,7 +455,7 @@
                 <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-14 text-left">
                     <div class="reveal rounded-2xl border border-gold/30 bg-white/80 shadow-[0_10px_30px_-18px_rgba(120,90,40,.35)] p-5" style="transition-delay:0s">
                         <i data-lucide="book-open-text" class="w-7 h-7 text-[#9A7330]"></i>
-                        <p class="font-serif font-bold text-lg mt-4">자서전</p><p class="text-sm text-muted mt-1">책장을 넘기듯 읽는 네 장의 인생 이야기</p>
+                        <p class="font-serif font-bold text-lg mt-4">자서전</p><p class="text-sm text-muted mt-1">책장을 넘기며 읽는 감동의 인생 이야기</p>
                     </div>
                     <div class="reveal rounded-2xl border border-gold/30 bg-white/80 shadow-[0_10px_30px_-18px_rgba(120,90,40,.35)] p-5" style="transition-delay:.08s">
                         <i data-lucide="images" class="w-7 h-7 text-[#9A7330]"></i>
@@ -1393,9 +1393,83 @@
         }
         function handleQuickSwitch(v) { v === 'lobby' ? navigateToLobby() : openStudy(+v); }
 
+
+        /* ═════════════════ 서재 비밀번호 ═════════════════
+           샘플: 모든 서재의 기본 비밀번호는 1111.
+           정적 사이트(GitHub Pages)라 서버가 없으므로, 변경한 비밀번호는 그 기기·브라우저에만 저장된다. */
+        const DEFAULT_PW = '1111';
+        const pwKey = id => 'hjb-pw-' + id;
+        const UNLOCK_KEY = 'hjb-unlocked';
+        async function pwHash(id, pw) {
+            const data = new TextEncoder().encode('hjb-library:' + id + ':' + pw);
+            const buf = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        async function checkPw(id, pw) {
+            let saved = null; try { saved = localStorage.getItem(pwKey(id)); } catch (e) { }
+            return (await pwHash(id, pw)) === (saved || await pwHash(id, DEFAULT_PW));
+        }
+        function unlockedSet() { try { return JSON.parse(sessionStorage.getItem(UNLOCK_KEY) || '[]'); } catch (e) { return []; } }
+        function isUnlocked(id) { return unlockedSet().includes(+id); }
+        function markUnlocked(id) { const u = unlockedSet(); if (!u.includes(+id)) u.push(+id); try { sessionStorage.setItem(UNLOCK_KEY, JSON.stringify(u)); } catch (e) { } }
+
+        let gateId = null, gateMode = 'enter';
+        function openStudy(id) {
+            const m = libraryMembers.find(x => x.id === +id);
+            if (!m) return;
+            if (isUnlocked(m.id)) return enterStudy(m.id);
+            showGate(m, 'enter');
+        }
+        function showGate(m, mode) {
+            gateId = m.id; gateMode = mode;
+            $('pwGate').style.setProperty('--gate-c', m.spineColor);
+            $('pwGateVol').textContent = m.vol;
+            $('pwGateName').textContent = m.name + ' 님의 서재';
+            $('pwEnterForm').hidden = mode !== 'enter';
+            $('pwChangeForm').hidden = mode !== 'change';
+            $('pwGateTitle').textContent = mode === 'enter' ? '비밀번호를 입력해 주세요' : '비밀번호 변경';
+            ['pwInput', 'pwCur', 'pwNew', 'pwNew2'].forEach(k => $(k).value = '');
+            $('pwMsg').textContent = '';
+            $('pwGate').classList.add('open');
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => $(mode === 'enter' ? 'pwInput' : 'pwCur').focus(), 60);
+        }
+        function closeGate() {
+            $('pwGate').classList.remove('open');
+            document.body.style.overflow = '';
+            $('quickSwitcher').value = cur ? String(cur.id) : 'lobby';
+            gateId = null;
+        }
+        function gateMsg(t, ok) { const e = $('pwMsg'); e.textContent = t; e.style.color = ok ? '#4B7A4E' : '#B5452E'; }
+        async function submitPw(e) {
+            e.preventDefault();
+            if (!window.crypto || !crypto.subtle) return gateMsg('이 브라우저에서는 비밀번호 기능을 쓸 수 없습니다.');
+            const id = gateId;
+            if (await checkPw(id, $('pwInput').value)) {
+                markUnlocked(id); closeGate(); enterStudy(id);
+            } else {
+                gateMsg('비밀번호가 맞지 않습니다. 다시 입력해 주세요.');
+                $('pwInput').value = ''; $('pwInput').focus();
+                $('pwGateCard').classList.remove('shake'); void $('pwGateCard').offsetWidth; $('pwGateCard').classList.add('shake');
+            }
+        }
+        async function submitPwChange(e) {
+            e.preventDefault();
+            if (!window.crypto || !crypto.subtle) return gateMsg('이 브라우저에서는 비밀번호 기능을 쓸 수 없습니다.');
+            const id = gateId, cur0 = $('pwCur').value, n1 = $('pwNew').value, n2 = $('pwNew2').value;
+            if (!(await checkPw(id, cur0))) { gateMsg('현재 비밀번호가 맞지 않습니다.'); $('pwCur').focus(); return; }
+            if (!/^\S{4,20}$/.test(n1)) { gateMsg('새 비밀번호는 띄어쓰기 없이 4~20자로 입력해 주세요.'); $('pwNew').focus(); return; }
+            if (n1 !== n2) { gateMsg('새 비밀번호가 서로 다릅니다.'); $('pwNew2').focus(); return; }
+            try { localStorage.setItem(pwKey(id), await pwHash(id, n1)); } catch (err) { return gateMsg('비밀번호를 저장하지 못했습니다.'); }
+            const m = libraryMembers.find(x => x.id === id);
+            gateMsg('비밀번호가 변경되었습니다.', true);
+            setTimeout(() => showGate(m, 'enter'), 1100);
+        }
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('pwGate').classList.contains('open')) closeGate(); });
+
         /* ═════════════════ 라우팅 ═════════════════ */
         let cur = null;
-        function openStudy(id) {
+        function enterStudy(id) {
             const m = libraryMembers.find(x => x.id === +id);
             if (!m) return;
             try { if (location.hash !== '#study-' + id) history.pushState(null, '', '#study-' + id); } catch (e) { }
@@ -1423,7 +1497,8 @@
             stopMedia();
             const hit = location.hash.match(/^#study-(\d+)$/);
             const m = hit && libraryMembers.find(x => x.id === +hit[1]);
-            if (m) showStudy(m); else showLobby();
+            if (m && isUnlocked(m.id)) showStudy(m);
+            else { showLobby(); if (m) openStudy(m.id); }
             window.scrollTo({ top: 0, behavior: 'instant' });
         }
         window.addEventListener('hashchange', route);
@@ -2207,5 +2282,70 @@
         observeReveals();
         route();
     </script>
+
+    <!-- 서재 비밀번호 창 -->
+    <style>
+        #pwGate { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center; padding: 20px;
+            background: rgba(21,16,12,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+        #pwGate.open { display: flex; animation: pwFade .25s ease; }
+        @keyframes pwFade { from { opacity: 0; } to { opacity: 1; } }
+        #pwGateCard { position: relative; width: 100%; max-width: 400px; background: #FFFCF5; border-radius: 22px; overflow: hidden;
+            box-shadow: 0 30px 80px rgba(0,0,0,.35); font-family: "Noto Sans KR", sans-serif; color: #231B15; }
+        #pwGateCard .top { height: 8px; background: var(--gate-c, #C9A45C); }
+        #pwGateCard .body { padding: 28px 28px 26px; }
+        #pwGateCard .vol { font-size: 12px; letter-spacing: .3em; font-weight: 700; color: #94592B; }
+        #pwGateCard h3 { margin: 6px 0 2px; font-family: "Noto Serif KR", serif; font-size: 24px; font-weight: 700; }
+        #pwGateCard .sub { margin: 0 0 20px; font-size: 15px; color: #6E6052; }
+        #pwGateCard label { display: block; font-size: 14px; font-weight: 700; margin: 12px 0 6px; }
+        #pwGateCard input { width: 100%; height: 52px; padding: 0 16px; border: 1.5px solid #D9CCB4; border-radius: 12px; background: #fff;
+            font-size: 20px; letter-spacing: .25em; color: #231B15; box-sizing: border-box; }
+        #pwGateCard input:focus { outline: none; border-color: var(--gate-c, #C9A45C); box-shadow: 0 0 0 3px rgba(201,164,92,.25); }
+        #pwGateCard .btn { width: 100%; height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: #231B15; color: #FFFCF5;
+            font-size: 16px; font-weight: 700; cursor: pointer; }
+        #pwGateCard .btn:hover { background: #3A2D22; }
+        #pwGateCard .links { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+        #pwGateCard .link { background: none; border: 0; padding: 8px 2px; min-height: 44px; font-size: 14px; color: #6E6052; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+        #pwGateCard .link:hover { color: #231B15; }
+        #pwGateCard .close { position: absolute; top: 18px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none;
+            font-size: 26px; line-height: 1; color: #6E6052; cursor: pointer; }
+        #pwGateCard .close:hover { background: rgba(35,27,21,.06); color: #231B15; }
+        #pwMsg { min-height: 22px; margin: 10px 0 0; font-size: 14px; font-weight: 500; }
+        #pwGateCard.shake { animation: pwShake .4s; }
+        @keyframes pwShake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+        @media (prefers-reduced-motion: reduce) { #pwGate.open, #pwGateCard.shake { animation: none; } }
+    </style>
+    <div id="pwGate" role="dialog" aria-modal="true" aria-labelledby="pwGateTitle" onclick="if (event.target === this) closeGate()">
+        <div id="pwGateCard">
+            <div class="top"></div>
+            <button type="button" class="close" onclick="closeGate()" aria-label="닫기">&times;</button>
+            <div class="body">
+                <div class="vol" id="pwGateVol"></div>
+                <h3 id="pwGateName"></h3>
+                <p class="sub" id="pwGateTitle">비밀번호를 입력해 주세요</p>
+                <form id="pwEnterForm" onsubmit="submitPw(event)" autocomplete="off">
+                    <label for="pwInput">비밀번호</label>
+                    <input id="pwInput" type="password" inputmode="numeric" maxlength="20" required>
+                    <button type="submit" class="btn">서재 열기</button>
+                    <div class="links">
+                        <button type="button" class="link" onclick="closeGate()">로비로 돌아가기</button>
+                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'change')">비밀번호 변경</button>
+                    </div>
+                </form>
+                <form id="pwChangeForm" onsubmit="submitPwChange(event)" autocomplete="off" hidden>
+                    <label for="pwCur">현재 비밀번호</label>
+                    <input id="pwCur" type="password" maxlength="20" required>
+                    <label for="pwNew">새 비밀번호 (4~20자)</label>
+                    <input id="pwNew" type="password" maxlength="20" required>
+                    <label for="pwNew2">새 비밀번호 확인</label>
+                    <input id="pwNew2" type="password" maxlength="20" required>
+                    <button type="submit" class="btn">변경하기</button>
+                    <div class="links">
+                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'enter')">← 비밀번호 입력으로</button>
+                    </div>
+                </form>
+                <p id="pwMsg" aria-live="polite"></p>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
