@@ -314,7 +314,10 @@
             *, *::before, *::after { animation: none !important; transition: none !important; }
             .reveal { opacity: 1; transform: none; }
         }
-    </style>
+            /* unified header: current space */
+        .head-link.is-current { color: #F5E0A8; }
+        .head-link.is-current::after { right: 0; }
+</style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-gold selection:text-night">
 
@@ -331,8 +334,9 @@
 
             <div class="flex items-center gap-2 sm:gap-3">
                 <nav class="hidden xl:flex items-center gap-5 mr-2 text-sm" aria-label="관련 사이트">
-                    <a class="head-link" href="https://ranbaik.github.io/Hwang-Jae-Bock-s-Library/life-atelier/" target="_blank" rel="noopener">라이프 아뜰리에</a>
-                    <a class="head-link head-link--latin" href="https://ranbaik.github.io/Hwang-Jae-Bock-s-Library/" target="_blank" rel="noopener">About <em>Hwang Jae Bock</em></a>
+                    <a class="head-link is-current" href="#" onclick="navigateToLobby(); return false;" aria-current="page">서가</a>
+                    <a class="head-link" href="https://ranbaik.github.io/Hwang-Jae-Bock-s-Library/life-atelier/">라이프 아뜰리에</a>
+                    <a class="head-link" href="https://ranbaik.github.io/Hwang-Jae-Bock-s-Library/">설립자 이야기</a>
                 </nav>
                 <div class="relative hidden md:block">
                     <select id="quickSwitcher" onchange="handleQuickSwitch(this.value)" aria-label="다른 분의 서재로 바로 가기"
@@ -414,8 +418,8 @@
                             <a class="sister-card" href="https://ranbaik.github.io/Hwang-Jae-Bock-s-Library/" target="_blank" rel="noopener">
                                 <span class="sister-icon"><i data-lucide="gem" class="w-5 h-5"></i></span>
                                 <span class="min-w-0">
-                                    <span class="sister-eyebrow">The Designer</span>
-                                    <span class="sister-title sister-title--latin">About <em>Hwang Jae Bock</em></span>
+                                    <span class="sister-eyebrow">The Founder</span>
+                                    <span class="sister-title">설립자 이야기</span>
                                     <span class="sister-sub">웨딩드레스 디자이너 황재복</span>
                                 </span>
                                 <i data-lucide="arrow-up-right" class="sister-arrow w-4 h-4"></i>
