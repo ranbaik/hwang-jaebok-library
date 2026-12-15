@@ -857,13 +857,15 @@
                 <div class="vol" id="pwGateVol"></div>
                 <h3 id="pwGateName"></h3>
                 <p class="sub" id="pwGateTitle">비밀번호를 입력해 주세요</p>
+                <p id="pwSampleNote" hidden style="margin:-8px 0 14px;padding:12px 14px;border-radius:12px;background:#F3EAD6;color:#5A4632;font-size:14px;line-height:1.6">
+                    <b>체험용 샘플 서재</b>입니다. 비밀번호 <b>1111</b>이 입력되어 있으니 <b>서재 열기</b>만 누르세요.</p>
                 <form id="pwEnterForm" onsubmit="submitPw(event)" autocomplete="off">
                     <label for="pwInput">비밀번호</label>
                     <input id="pwInput" type="password" inputmode="numeric" maxlength="20" required>
                     <button type="submit" class="btn">서재 열기</button>
                     <div class="links">
                         <button type="button" class="link" onclick="closeGate()">로비로 돌아가기</button>
-                        <button type="button" class="link" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'change')">비밀번호 변경</button>
+                        <button type="button" class="link" id="pwChangeLink" onclick="showGate(libraryMembers.find(x => x.id === gateId), 'change')">비밀번호 변경</button>
                     </div>
                 </form>
                 <form id="pwChangeForm" onsubmit="submitPwChange(event)" autocomplete="off" hidden>
@@ -1466,6 +1468,7 @@
            샘플: 모든 서재의 기본 비밀번호는 1111.
            정적 사이트(GitHub Pages)라 서버가 없으므로, 변경한 비밀번호는 그 기기·브라우저에만 저장된다. */
         const DEFAULT_PW = '1111';
+        const SAMPLE_ID = 1; // 황재복 님 서재: 누구나 먼저 둘러보는 체험용 샘플 (비밀번호 1111 고정)
         const pwKey = id => 'hjb-pw-' + id;
         const UNLOCK_KEY = 'hjb-unlocked';
         async function pwHash(id, pw) {
@@ -1475,6 +1478,7 @@
         }
         async function checkPw(id, pw) {
             let saved = null; try { saved = localStorage.getItem(pwKey(id)); } catch (e) { }
+            if (+id === SAMPLE_ID) saved = null; // 샘플 서재는 항상 1111
             return (await pwHash(id, pw)) === (saved || await pwHash(id, DEFAULT_PW));
         }
         function unlockedSet() { try { return JSON.parse(sessionStorage.getItem(UNLOCK_KEY) || '[]'); } catch (e) { return []; } }
@@ -1498,6 +1502,10 @@
             $('pwGateTitle').textContent = mode === 'enter' ? '비밀번호를 입력해 주세요' : '비밀번호 변경';
             ['pwInput', 'pwCur', 'pwNew', 'pwNew2'].forEach(k => $(k).value = '');
             $('pwMsg').textContent = '';
+            const sample = m.id === SAMPLE_ID;
+            $('pwSampleNote').hidden = !(sample && mode === 'enter');
+            $('pwChangeLink').hidden = sample;
+            if (sample && mode === 'enter') $('pwInput').value = DEFAULT_PW;
             $('pwGate').classList.add('open');
             document.body.style.overflow = 'hidden';
             setTimeout(() => $(mode === 'enter' ? 'pwInput' : 'pwCur').focus(), 60);
